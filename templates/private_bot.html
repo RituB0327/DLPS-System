@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLPS Analytics Chatbot</title>
+<style>
+:root{--bg:#f2f3f5;--panel:#fff;--ink:#17191d;--muted:#70757d;--line:#d9dce1;--dark:#202328}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:var(--bg);color:var(--ink);font:14px Inter,Segoe UI,Arial,sans-serif}
+.wrap{max-width:1000px;margin:auto}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.head h2{font-size:19px;margin:0}.pill{font-size:11px;border:1px solid #a9c9b1;background:#edf7ef;color:#216336;border-radius:30px;padding:6px 10px;font-weight:700}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.log{height:420px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px}.bubble{max-width:88%;white-space:pre-wrap;line-height:1.5;padding:11px 13px;border-radius:12px}.bot{background:#f0f1f3;align-self:flex-start}.user{background:#202328;color:white;align-self:flex-end}.quick{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.quick button{border:1px solid var(--line);background:white;border-radius:20px;padding:7px 10px;cursor:pointer;font-size:12px}.entry{display:flex;gap:8px}.entry input{flex:1;min-width:0;padding:11px;border:1px solid var(--line);border-radius:8px}.entry button{background:var(--dark);color:white;border:0;border-radius:8px;padding:0 18px;font-weight:700;cursor:pointer}.foot{color:var(--muted);font-size:11px;line-height:1.5;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><h2>DLPS Analytics Chatbot</h2><span class="pill" id="status">WAITING FOR DATASET</span></div>
+  <div class="card">
+    <div class="log" id="log" aria-live="polite">
+      <div class="bubble bot">Hello! Upload an Excel, CSV or supported PDF file in the Dashboard, then ask me questions such as “What are the total sales?”, “Which region has the highest revenue?” or “Summarise this dataset.” I can analyse only the columns approved by the Security Centre.</div>
+    </div>
+    <div class="quick">
+      <button data-q="Summarise this dataset">Summarise dataset</button>
+      <button data-q="What are the total sales?">Total sales</button>
+      <button data-q="What are the total profit?">Total profit</button>
+      <button data-q="Which region has the highest sales?">Top region</button>
+    </div>
+    <div class="entry">
+      <input id="question" autocomplete="off" placeholder="Ask a question about your uploaded dataset">
+      <button id="send">Send</button>
+    </div>
+    <div class="foot">The chatbot receives only columns permitted by the dashboard's existing privacy scan. Blocked/sensitive columns are not shared. Analysis runs locally in this browser; no uploaded file is sent to the Flask server or an external AI service.</div>
+  </div>
+</div>
+<script>
+const log=document.getElementById('log'), input=document.getElementById('question'), statusPill=document.getElementById('status');
+let dataset=null;
+function add(role,text){const el=document.createElement('div');el.className='bubble '+role;el.textContent=text;log.appendChild(el);log.scrollTop=log.scrollHeight}
+function cleanNumber(v){if(typeof v==='number')return Number.isFinite(v)?v:NaN;if(v==null||v==='')return NaN;let s=String(v).trim(),neg=/^\(.*\)$/.test(s);s=s.replace(/[₹$€£,%\s,()]/g,'');let n=Number(s);return Number.isFinite(n)?(neg?-n:n):NaN}
+function fmt(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:2})}
+function numericColumns(){if(!dataset)return[];return dataset.columns.filter(c=>dataset.rows.some(r=>!Number.isNaN(cleanNumber(r[c]))&&r[c]!==''&&r[c]!=null))}
+function metricColumn(q){let cols=numericColumns(),s=q.toLowerCase();let patterns=[];
+ if(/profit|margin|earnings/.test(s))patterns=[/profit|margin|earning/];
+ else if(/sales|revenue|turnover|order value|amount/.test(s))patterns=[/sales|revenue|turnover|amount|order.?value|total.?price/];
+ else if(/cost|expense|spend/.test(s))patterns=[/cost|expense|spend/];
+ else if(/quantity|units|volume/.test(s))patterns=[/quantity|qty|units|volume/];
+ else if(/discount/.test(s))patterns=[/discount/];
+ else if(/average|mean/.test(s))patterns=[/sales|revenue|amount|profit|quantity|price|cost/];
+ for(const rx of patterns){const found=cols.find(c=>rx.test(c.toLowerCase()));if(found)return found}
+ return cols[0]||null;
+}
+function dimensionColumn(q){let cols=dataset.columns,s=q.toLowerCase(),keys=[];
+ if(/region|area|territory|state|city|country/.test(s))keys=[/region|area|territory|state|city|country/];
+ else if(/category|segment|class/.test(s))keys=[/category|segment|class/];
+ else if(/product|item/.test(s))keys=[/product|item/];
+ else if(/month|monthly|trend|date|time|year/.test(s))keys=[/date|month|year|time/];
+ else if(/customer|client/.test(s))keys=[/customer|client/];
+ for(const rx of keys){const found=cols.find(c=>rx.test(c.toLowerCase()));if(found)return found}
+ return cols.find(c=>!numericColumns().includes(c))||null;
+}
+function sumFor(col){let vals=dataset.rows.map(r=>cleanNumber(r[col])).filter(Number.isFinite);return {total:vals.reduce((a,b)=>a+b,0),count:vals.length,avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0,min:vals.length?Math.min(...vals):0,max:vals.length?Math.max(...vals):0}}
+function grouped(col,dim){let m=new Map();dataset.rows.forEach(r=>{let key=String(r[dim]??'(blank)'),v=cleanNumber(r[col]);if(!Number.isFinite(v))return;m.set(key,(m.get(key)||0)+v)});return [...m.entries()].sort((a,b)=>b[1]-a[1])}
+function answer(q){if(!dataset||!dataset.rows.length)return 'Please upload a dataset in the Dashboard first. I can only answer from a dataset currently loaded in this browser.';
+ const s=q.toLowerCase(),cols=dataset.columns,nums=numericColumns();
+ if(/what.*columns|list.*fields|available fields|column names/.test(s))return 'Approved columns: '+cols.join(', ')+'.';
+ if(/how many rows|number of rows|record count|total records|how many records|how many orders/.test(s))return `The uploaded dataset contains ${fmt(dataset.rows.length)} rows. Note: this is a row count, not necessarily a distinct order count.`;
+ if(/summari[sz]e|overview|describe.*dataset|tell me about.*data/.test(s))return `Dataset: ${dataset.source}
+Rows: ${fmt(dataset.rows.length)}
+Approved columns: ${cols.length}
+Numeric columns: ${nums.join(', ')||'None'}
+Other columns: ${cols.filter(c=>!nums.includes(c)).join(', ')||'None'}
+I can calculate totals, averages, minimums, maximums and grouped totals for approved numeric columns.`;
+ let metric=metricColumn(s);if(!metric)return 'I could not find an approved numeric column to calculate. Available columns: '+cols.join(', ');
+ let stats=sumFor(metric);
+ if(/highest|top|best|largest|most/.test(s)&&(/region|category|product|segment|city|state|country|customer|client/.test(s))){let dim=dimensionColumn(s);if(dim&&dim!==metric){let groups=grouped(metric,dim).slice(0,5);return `Top ${dim} by ${metric}:
+`+groups.map((x,i)=>`${i+1}. ${x[0]}: ${fmt(x[1])}`).join('\n')}}
+ if(/lowest|least|smallest|bottom/.test(s)&&(/region|category|product|segment|city|state|country/.test(s))){let dim=dimensionColumn(s);if(dim&&dim!==metric){let groups=grouped(metric,dim).slice(-5).reverse();return `Lowest ${dim} by ${metric}:
+`+groups.map((x,i)=>`${i+1}. ${x[0]}: ${fmt(x[1])}`).join('\n')}}
+ if(/average|avg|mean/.test(s))return `Average ${metric}: ${fmt(stats.avg)} (based on ${fmt(stats.count)} numeric values).`;
+ if(/minimum|min|lowest value/.test(s))return `Minimum ${metric}: ${fmt(stats.min)}.`;
+ if(/maximum|max|highest value/.test(s))return `Maximum ${metric}: ${fmt(stats.max)}.`;
+ if(/trend|by month|monthly|over time/.test(s)){let dim=dimensionColumn(s);if(dim&&dim!==metric){let groups=grouped(metric,dim).slice(0,12);return `${metric} grouped by ${dim}:
+`+groups.map(x=>`${x[0]}: ${fmt(x[1])}`).join('\n')}}
+ if(/total|sum|sales|revenue|profit|cost|expense|amount|quantity|discount/.test(s))return `Total ${metric}: ${fmt(stats.total)}
+Average: ${fmt(stats.avg)}
+Minimum: ${fmt(stats.min)}
+Maximum: ${fmt(stats.max)}
+Valid numeric values: ${fmt(stats.count)}.`;
+ return `I can analyse the approved dataset (${dataset.rows.length} rows). Try asking for total sales, total profit, average, highest region, top category, or a dataset summary. Approved numeric fields: ${nums.join(', ')||'None'}.`;
+}
+window.addEventListener('message',event=>{if(event.source!==parent||!event.data||event.data.type!=='DLPS_DATA_UPDATE')return;const p=event.data.payload||{};if(!Array.isArray(p.rows)||!Array.isArray(p.columns))return;dataset=p;statusPill.textContent='APPROVED DATA CONNECTED';add('bot',`Dataset connected: ${p.source||'uploaded file'} · ${fmt(p.rows.length)} rows · ${p.columns.length} approved columns. Ask me about totals, averages, trends or category/region performance.`)});
+function send(){const q=input.value.trim();if(!q)return;input.value='';add('user',q);add('bot',answer(q))}
+document.getElementById('send').addEventListener('click',send);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.q;send()}));
+</script>
+</body>
+</html>

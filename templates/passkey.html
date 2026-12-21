@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLPS SYSTEM | Device Verification</title>
+<meta name="csrf-token" content="{{ csrf_token }}">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f2f3f5;color:#17191d;font:14px Inter,Segoe UI,Arial,sans-serif;padding:20px}
+.panel{width:min(480px,100%);background:#fff;border:1px solid #d9dce1;border-radius:16px;padding:30px;box-shadow:0 12px 40px rgba(20,24,30,.08)}
+.brand{font-size:11px;letter-spacing:2px;color:#70757d;font-weight:800}.brand strong{display:block;font-size:23px;letter-spacing:3px;color:#202328;margin-top:8px}
+h1{font-size:22px;margin:26px 0 7px}.muted{color:#70757d;line-height:1.55}.device{margin:20px 0;padding:17px;border:1px solid #d9dce1;border-radius:12px;background:#f8f9fa;text-align:center}.device .emoji{font-size:34px}
+button{width:100%;margin-top:12px;padding:13px;border:0;border-radius:8px;background:#202328;color:#fff;font-weight:700;cursor:pointer}
+.status{font-size:12px;color:#555b64;line-height:1.5;margin-top:14px;min-height:36px}.note{font-size:11px;color:#70757d;line-height:1.5;margin-top:18px}
+a{color:#202328}
+</style></head><body><main class="panel">
+<div class="brand">MULTI-FACTOR SECURITY<strong>DLPS SYSTEM</strong></div>
+{% if mode == "register" %}
+<h1>Register this device</h1>
+<p class="muted">Set up a passkey using Windows Hello or another built-in platform authenticator. Your device may ask you to verify with facial recognition, fingerprint or PIN.</p>
+{% else %}
+<h1>Verify your identity</h1>
+<p class="muted">Your password was accepted. Complete the second authentication step using your registered device.</p>
+{% endif %}
+<div class="device"><div class="emoji">🔐</div><strong>Device-based verification</strong><div class="muted">Biometric or device PIN prompt is provided by your operating system.</div></div>
+<button id="action">{% if mode == "register" %}Set up secure device{% else %}Verify with my device{% endif %}</button>
+<div id="status" class="status" role="status" aria-live="polite">Use <strong>http://localhost:5000</strong> in your browser. WebAuthn does not work on a normal LAN IP over plain HTTP.</div>
+<p class="note">DLPS SYSTEM does not receive or store your face image, fingerprint or Windows Hello PIN. The authenticator signs a challenge; the server stores only the public key credential. Actual face recognition is available only if your device and Windows Hello are configured to use it.</p>
+</main>
+<script>
+const mode={{ mode|tojson }};
+const optionsJSON={{ options_json|tojson }};
+const csrf=document.querySelector('meta[name="csrf-token"]').content;
+const statusEl=document.getElementById('status');
+function decode64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+function encode64(buf){return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function serializeCredential(c){
+ const r=c.response;
+ const out={id:c.id,rawId:encode64(c.rawId),type:c.type,clientExtensionResults:c.getClientExtensionResults(),authenticatorAttachment:c.authenticatorAttachment,response:{}};
+ if(mode==='register'){
+   out.response.attestationObject=encode64(r.attestationObject);
+   out.response.clientDataJSON=encode64(r.clientDataJSON);
+   if(r.getTransports)out.response.transports=r.getTransports();
+ }else{
+   out.response.authenticatorData=encode64(r.authenticatorData);
+   out.response.clientDataJSON=encode64(r.clientDataJSON);
+   out.response.signature=encode64(r.signature);
+   if(r.userHandle)out.response.userHandle=encode64(r.userHandle);
+ }
+ return out;
+}
+function prepareOptions(o){
+ o.challenge=decode64(o.challenge);
+ if(o.user)o.user.id=decode64(o.user.id);
+ if(o.allowCredentials)o.allowCredentials=o.allowCredentials.map(x=>({...x,id:decode64(x.id)}));
+ if(o.excludeCredentials)o.excludeCredentials=o.excludeCredentials.map(x=>({...x,id:decode64(x.id)}));
+ return o;
+}
+document.getElementById('action').addEventListener('click',async()=>{
+ const btn=document.getElementById('action');btn.disabled=true;statusEl.textContent='Waiting for your device...';
+ try{
+   if(!window.PublicKeyCredential || !navigator.credentials)throw new Error('This browser does not support WebAuthn. Try a current version of Edge or Chrome.');
+   const rawOptions=typeof optionsJSON==='string'?JSON.parse(optionsJSON):optionsJSON;
+   const opts=prepareOptions(rawOptions);
+   const credential=mode==='register'
+      ? await navigator.credentials.create({publicKey:opts})
+      : await navigator.credentials.get({publicKey:opts});
+   if(!credential)throw new Error('Device verification was cancelled.');
+   const endpoint=mode==='register'?'/passkey/register/verify':'/passkey/login/verify';
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(serializeCredential(credential))});
+   const result=await response.json();
+   if(!response.ok)throw new Error(result.error||'Verification failed.');
+   statusEl.textContent=mode==='register'?'Device registered. Opening dashboard...':'Identity verified. Opening dashboard...';
+   window.location.href=result.redirect||'/';
+ }catch(err){
+   statusEl.textContent=err.message||'Could not complete device verification.';
+   btn.disabled=false;
+ }
+});
+</script></body></html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLPS System | Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--bg:#f2f3f5;--panel:#fff;--ink:#17191d;--muted:#70757d;--line:#d9dce1;--soft:#f7f8fa;--dark:#202328;--mid:#555b64;--shadow:0 5px 20px rgba(20,24,30,.055)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,Segoe UI,Arial,sans-serif}
+button,input,select{font:inherit}.shell{max-width:1500px;margin:auto;padding:22px;display:grid;grid-template-columns:225px minmax(0,1fr);gap:20px}
+.sidebar{background:#202328;color:#fff;border-radius:16px;padding:20px 14px;height:calc(100vh - 44px);min-height:600px;position:sticky;top:22px;display:flex;flex-direction:column}
+.brand{padding:4px 10px 22px;border-bottom:1px solid #3b3f46}.brand strong{font-size:19px;letter-spacing:2px;display:block}.brand small{color:#aeb3bb;letter-spacing:1.8px;font-size:10px}
+.nav{margin-top:20px;display:grid;gap:7px}.nav button{border:0;background:transparent;color:#c3c7ce;text-align:left;padding:12px;border-radius:9px;cursor:pointer}.nav button.active,.nav button:hover{background:#3a3f47;color:#fff}.sidebar-note{margin-top:auto;color:#aeb3bb;font-size:11px;line-height:1.6;padding:10px}
+main{min-width:0}.topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:2px 0 18px}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--muted);font-weight:700}.topbar h1{font-size:27px;margin:4px 0 0}.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 13px;border-radius:8px;cursor:pointer;font-weight:600}.btn.primary{background:var(--dark);border-color:var(--dark);color:#fff}.btn:hover{filter:brightness(.95)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.page{display:none}.page.active{display:block}.notice{border:1px solid var(--line);background:#fff;padding:13px 15px;border-radius:11px;margin-bottom:15px;color:#4c525a;line-height:1.55}.notice strong{color:#202328}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:11px;background:#fff;border:1px solid var(--line);padding:14px;border-radius:12px;margin-bottom:15px}
+.field label{display:block;font-size:11px;color:var(--muted);font-weight:700;margin:0 0 6px}.field select,.field input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;background:#fff;color:var(--ink);min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.kpi,.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.kpi{padding:16px;min-height:100px}.kpi .label{color:var(--muted);font-size:11px;font-weight:700}.kpi .value{font-size:27px;font-weight:700;margin-top:12px;overflow-wrap:anywhere}.kpi .sub{font-size:10px;color:var(--muted);margin-top:4px}
+.charts{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:14px}.charts.three{grid-template-columns:repeat(3,minmax(0,1fr))}.card{padding:16px;min-width:0}.card-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px}.card h3{font-size:13px;margin:0}.card small{color:var(--muted)}.chart-wrap{height:250px;position:relative}.chart-wrap.short{height:220px}
+.empty{border:1px dashed #b9bec6;border-radius:12px;padding:48px 20px;text-align:center;background:#fff;color:var(--muted)}.empty strong{display:block;color:var(--ink);font-size:17px;margin-bottom:8px}
+.upload{border:1px dashed #9ca2ab;border-radius:12px;padding:25px;background:#fff;text-align:center;cursor:pointer}.upload:hover{border-color:#252930;background:#fafafa}.upload strong{display:block;font-size:15px;margin-bottom:7px}.upload small{color:var(--muted)}
+.privacy-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.tag{display:inline-block;background:#f0f1f3;border:1px solid #dfe1e5;border-radius:5px;padding:4px 7px;margin:3px;font-size:11px;color:#454a52}.tag.blocked{background:#ededed;color:#24272c}
+.table-wrap{overflow:auto;max-height:330px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #eceef1;white-space:nowrap}th{background:#f6f7f8;color:#555b64;position:sticky;top:0}
+.chat-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px}.chatbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}.log{height:390px;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{max-width:88%;padding:10px 12px;border-radius:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.bot{background:#f0f1f3;align-self:flex-start}.bubble.user{background:#252930;color:#fff;align-self:flex-end}.chat-input{display:flex;gap:8px;margin-top:12px}.chat-input input{flex:1;min-width:0;padding:11px;border:1px solid var(--line);border-radius:8px}.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.quick button{background:#f4f5f6;border:1px solid var(--line);padding:6px 9px;border-radius:20px;font-size:11px;cursor:pointer}
+.status{font-size:12px;color:var(--muted);line-height:1.6}.hidden{display:none!important}
+@media(max-width:1050px){.shell{grid-template-columns:1fr}.sidebar{height:auto;min-height:0;position:static}.nav{display:flex;flex-wrap:wrap}.sidebar-note{display:none}.charts.three{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.shell{padding:12px}.topbar{align-items:flex-start;flex-direction:column}.filters{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:1fr 1fr}.charts,.charts.three,.privacy-grid,.chat-layout{grid-template-columns:1fr}.chart-wrap{height:220px}}
+@media(max-width:430px){.filters,.kpis{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand"><strong>DLPS SYSTEM</strong><small>DATA LOSS PREVENTION</small></div>
+  <nav class="nav">
+    <button class="active" data-page="dashboard">▦ &nbsp; Dashboard</button>
+    <button data-page="bot">◉ &nbsp; Private Data Bot</button>
+    <button data-page="security">◇ &nbsp; Security Centre</button>
+  </nav>
+  <form method="post" action="/logout" style="margin-top:14px;padding:0 4px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" style="width:100%;border:1px solid #555b64;background:transparent;color:#fff;text-align:left;padding:11px 12px;border-radius:9px;cursor:pointer">Log out · {{ username|e }}</button>
+  </form>
+  <div class="sidebar-note">Local-first data analysis<br>Personal fields are excluded from insights and chatbot answers.</div>
+</aside>
+<main>
+  <header class="topbar">
+    <div><div class="eyebrow">DLPS SYSTEM / ANALYTICS</div><h1 id="pageTitle">Dashboard</h1></div>
+    <div class="top-actions">
+      <button class="btn" id="resetBtn" disabled>Reset filters</button>
+      <button class="btn primary" id="exportBtn" disabled>Export summary</button>
+    </div>
+  </header>
+
+  <section id="dashboard" class="page active">
+    <div class="notice"><strong>Privacy-first dashboard.</strong> All figures and charts are created from the file you upload. No sample business figures are displayed. Personal or sensitive columns are excluded from the dashboard and chatbot analysis.</div>
+    <div class="upload" id="uploadArea" tabindex="0" role="button"><strong>Upload your data file</strong><span>Drop a file here or click to browse</span><br><small>Excel (.xlsx, .xls), CSV or text-based PDF</small></div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf" hidden>
+    <div id="fileMeta" class="status" style="margin:10px 2px 14px">No file uploaded. Upload a dataset to generate your dashboard.</div>
+    <div id="dashboardContent" class="hidden">
+      <div class="filters">
+        <div class="field"><label>FILTER BY CATEGORY</label><select id="categoryField"><option value="">No category filter</option></select></div>
+        <div class="field"><label>CATEGORY VALUE</label><select id="categoryValue"><option value="">All values</option></select></div>
+        <div class="field"><label>NUMERIC FIELD</label><select id="metricField"></select></div>
+        <div class="field"><label>DATE FIELD</label><select id="dateField"><option value="">No date filter</option></select></div>
+        <div class="field"><label>FROM DATE</label><input type="date" id="dateFrom" disabled></div>
+        <div class="field"><label>TO DATE</label><input type="date" id="dateTo" disabled></div>
+        <div class="field"><label>CHART VIEW</label><select id="chartView"><option value="bar">Bar chart</option><option value="line">Line chart</option><option value="doughnut">Doughnut chart</option></select></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="label">ROWS IN VIEW</div><div class="value" id="kRows">—</div><div class="sub">Filtered dataset</div></div>
+        <div class="kpi"><div class="label">SAFE FIELDS</div><div class="value" id="kFields">—</div><div class="sub">Available for analysis</div></div>
+        <div class="kpi"><div class="label">TOTAL</div><div class="value" id="kTotal">—</div><div class="sub" id="kTotalLabel">Selected numeric field</div></div>
+        <div class="kpi"><div class="label">AVERAGE</div><div class="value" id="kAverage">—</div><div class="sub" id="kAverageLabel">Selected numeric field</div></div>
+      </div>
+      <div class="charts">
+        <div class="card"><div class="card-head"><h3 id="mainChartTitle">Numeric field by category</h3><small>Aggregated values</small></div><div class="chart-wrap"><canvas id="mainChart"></canvas></div></div>
+        <div class="card"><div class="card-head"><h3 id="distributionTitle">Category distribution</h3><small>Record count</small></div><div class="chart-wrap"><canvas id="distributionChart"></canvas></div></div>
+      </div>
+      <div class="charts three">
+        <div class="card"><div class="card-head"><h3>Data quality</h3></div><div class="chart-wrap short"><canvas id="qualityChart"></canvas></div></div>
+        <div class="card"><div class="card-head"><h3>Numeric profile</h3></div><div id="numericProfile" class="status">Upload a file to view field statistics.</div></div>
+        <div class="card"><div class="card-head"><h3>Dataset overview</h3></div><div id="overview" class="status">No dataset loaded.</div></div>
+      </div>
+      <div class="card" style="margin-bottom:14px"><div class="card-head"><h3>Aggregated data preview</h3><small>Individual records are never displayed</small></div><div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div></div>
+    </div>
+    <div id="emptyState" class="empty" style="margin-top:14px"><strong>Your dashboard is waiting for a dataset</strong>Upload a file to populate KPIs, charts, filters and summaries with its data.</div>
+  </section>
+
+  <section id="bot" class="page">
+    <div class="notice"><strong>DLPS Analytics Chatbot.</strong> The chatbot can answer questions using only the privacy-approved columns from your uploaded dataset. Columns blocked by the Security Centre are not shared with the chatbot. Your file remains in this browser; it is not sent to the Flask server.</div>
+    <iframe
+      title="DLPS Analytics Chatbot"
+      id="botFrame"
+      src="/private-bot"
+      sandbox="allow-scripts"
+      referrerpolicy="no-referrer"
+      style="width:100%;height:650px;border:1px solid var(--line);border-radius:12px;background:#f2f3f5"
+    ></iframe>
+  </section>
+
+  <section id="security" class="page">
+    <div class="notice"><strong>Security Centre.</strong> Review which fields are allowed into analysis and which have been excluded by the local privacy checks.</div>
+    <div class="privacy-grid">
+      <div class="card"><h3>Allowed fields</h3><div id="allowedList" class="status" style="margin-top:10px">Upload a file to scan its columns.</div></div>
+      <div class="card"><h3>Blocked / sensitive fields</h3><div id="blockedList" class="status" style="margin-top:10px">No scan performed.</div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>Processing details</h3><div id="securityDetails" class="status" style="margin-top:10px">The file is processed in this browser tab. No data upload endpoint is used by this page.</div></div>
+  </section>
+</main>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+let DATA=null, charts={};
+const botFrame=document.getElementById('botFrame');
+function syncBotData(){
+ if(!DATA||!botFrame||!botFrame.contentWindow)return;
+ const safeRows=DATA.rows.map(row=>{const safe={};DATA.allowed.forEach(col=>safe[col]=row[col]);return safe});
+ botFrame.contentWindow.postMessage({type:'DLPS_DATA_UPDATE',payload:{rows:safeRows,columns:DATA.allowed,source:DATA.source}},'*');
+}
+if(botFrame)botFrame.addEventListener('load',syncBotData);
+const piiHeader=/(^|[^a-z])(full.?name|first.?name|last.?name|surname|email|e.?mail|phone|mobile|contact.?number|address|street|aadhaar|aadhar|pan.?number|passport|date.?of.?birth|dob|birth.?date|credit.?card|card.?number|iban|bank.?account|account.?number|ip.?address|postal.?code|pincode|zip.?code|gender|license.?number|username|login.?id|password|employee.?id|customer.?id|client.?id|ssn|social.?security)([^a-z]|$)/i;
+const piiPatterns=[
+  ['Email',/[\w.+-]+@[\w-]+\.[\w.-]{2,}/],
+  ['Phone',/(?:\+?\d[\d\s().-]{8,}\d)/],
+  ['Aadhaar-like number',/\b\d{4}\s?\d{4}\s?\d{4}\b/],
+  ['PAN-like number',/\b[A-Z]{5}\d{4}[A-Z]\b/i],
+  ['Card-like number',/\b(?:\d[ -]*?){13,19}\b/]
+];
+const safeLabel=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const number=v=>{if(typeof v==='number')return Number.isFinite(v)?v:NaN;if(v==null||v==='')return NaN;let s=String(v).trim();let neg=/^\(.*\)$/.test(s);s=s.replace(/[₹$€£,%\s,()]/g,'');let n=Number(s);return Number.isFinite(n)?(neg?-n:n):NaN};
+const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
+function destroyCharts(){Object.values(charts).forEach(c=>c&&c.destroy());charts={}}
+function isDateColumn(name,rows){let vals=rows.slice(0,30).map(r=>r[name]).filter(Boolean);return vals.length>0&&vals.filter(v=>!isNaN(Date.parse(v))).length/vals.length>.75}
+function scan(rows,source){
+ if(!rows.length)throw Error('The file contains no data rows.');
+ const cols=Object.keys(rows[0]||{});if(!cols.length)throw Error('No column headers were found.');
+ let blocked=[],allowed=[];
+ for(const name of cols){
+   const values=rows.map(r=>r[name]).filter(v=>v!==''&&v!=null).slice(0,500);
+   let reason=piiHeader.test(name)?'Sensitive column name':null;
+   if(!reason&&values.length){
+     for(const [label,rx] of piiPatterns){
+       const hits=values.filter(v=>rx.test(String(v))).length;
+       if(hits/values.length>.25){reason='Values resemble '+label;break}
+     }
+   }
+   (reason?blocked:allowed).push({name,reason});
+ }
+ DATA={rows,source,cols,allowed:allowed.map(x=>x.name),blocked};
+ syncBotData();
+ const nums=DATA.allowed.filter(c=>rows.some(r=>!isNaN(number(r[c]))&&r[c]!==''&&r[c]!=null));
+ const cats=DATA.allowed.filter(c=>!nums.includes(c)&&!isDateColumn(c,rows)&&new Set(rows.map(r=>String(r[c]??''))).size<=100&&new Set(rows.map(r=>String(r[c]??''))).size>1);
+ DATA.nums=nums;DATA.cats=cats;DATA.dates=DATA.allowed.filter(c=>isDateColumn(c,rows));
+ $('#dashboardContent').classList.remove('hidden');$('#emptyState').classList.add('hidden');
+ $('#fileMeta').textContent=`Loaded: ${source} · ${rows.length.toLocaleString()} rows · ${cols.length} columns · ${allowed.length} allowed · ${blocked.length} blocked`;
+ fillSelect($('#categoryField'),cats,'No category filter');fillSelect($('#metricField'),nums,'Select numeric field');$('#metricField').value=nums[0]||'';
+ fillSelect($('#dateField'),DATA.dates,'No date filter');
+ $('#dateField').onchange=()=>{let enabled=!!$('#dateField').value;$('#dateFrom').disabled=!enabled;$('#dateTo').disabled=!enabled;$('#dateFrom').value='';$('#dateTo').value='';renderDashboard()};
+ $('#dateFrom').onchange=renderDashboard;$('#dateTo').onchange=renderDashboard;
+ $('#categoryField').onchange=()=>{fillCategoryValues();renderDashboard()};
+ $('#categoryValue').onchange=renderDashboard;$('#metricField').onchange=renderDashboard;$('#chartView').onchange=renderDashboard;
+ fillCategoryValues();updateSecurity();renderDashboard();
+ $('#resetBtn').disabled=false;$('#exportBtn').disabled=false;
+ 
+ 
+}
+function fillSelect(el,items,first){el.innerHTML='';let o=document.createElement('option');o.value='';o.textContent=first;el.appendChild(o);items.forEach(x=>{let z=document.createElement('option');z.value=x;z.textContent=x;el.appendChild(z)});el.value=''}
+function fillCategoryValues(){let col=$('#categoryField').value;let values=col?[...new Set(DATA.rows.map(r=>String(r[col]??'(blank)')))]:[];fillSelect($('#categoryValue'),values,'All values')}
+function filteredRows(){if(!DATA)return[];let col=$('#categoryField').value,val=$('#categoryValue').value,dc=$('#dateField').value,from=$('#dateFrom').value,to=$('#dateTo').value;return DATA.rows.filter(r=>{if(col&&val&&String(r[col]??'(blank)')!==val)return false;if(dc&&(from||to)){let d=Date.parse(r[dc]);if(Number.isNaN(d))return false;if(from&&d<Date.parse(from+'T00:00:00'))return false;if(to&&d>Date.parse(to+'T23:59:59'))return false}return true})}
+function aggregate(rows,col,cat){let m=new Map();rows.forEach(r=>{let k=cat?String(r[cat]??'(blank)'):'All records';let v=number(r[col]);if(!Number.isNaN(v)){if(!m.has(k))m.set(k,[]);m.get(k).push(v)}});return [...m.entries()].map(([k,a])=>({label:k,total:a.reduce((x,y)=>x+y,0),avg:a.reduce((x,y)=>x+y,0)/a.length,count:a.length})).sort((a,b)=>b.total-a.total)}
+function chart(id,type,labels,datasets,extra={}){if(charts[id])charts[id].destroy();let ctx=document.getElementById(id);charts[id]=new Chart(ctx,{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:type==='doughnut',position:'bottom'}},scales:type==='doughnut'?{}:{x:{grid:{color:'#eceef1'},ticks:{color:'#555b64'}},y:{beginAtZero:true,grid:{color:'#eceef1'},ticks:{color:'#555b64'}}},...extra}})}
+function renderDashboard(){
+ if(!DATA)return;let rows=filteredRows(),metric=$('#metricField').value||DATA.nums[0],cat=$('#categoryField').value||DATA.cats[0],values=metric?rows.map(r=>number(r[metric])).filter(v=>!Number.isNaN(v)):[];
+ $('#kRows').textContent=fmt(rows.length);$('#kFields').textContent=fmt(DATA.allowed.length);$('#kTotal').textContent=metric?fmt(values.reduce((a,b)=>a+b,0)):'—';$('#kAverage').textContent=values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length):'—';$('#kTotalLabel').textContent=metric||'No numeric field';$('#kAverageLabel').textContent=metric||'No numeric field';
+ let groups=metric?aggregate(rows,metric,cat):[];let top=groups.slice(0,12);$('#mainChartTitle').textContent=metric?(cat?`${metric} by ${cat}`:`${metric} distribution`):'No numeric field detected';
+ let type=$('#chartView').value;chart('mainChart',type,top.map(x=>x.label),[{label:metric||'Count',data:top.map(x=>type==='line'?x.avg:x.total),backgroundColor:type==='doughnut'?['#202328','#555b64','#858b94','#aeb3bb','#d0d3d8','#70757d','#393e45','#969ca5','#c1c5cb','#626872','#e0e2e6','#484e57']:'#555b64',borderColor:'#202328',borderWidth:type==='line'?2:0,tension:.25}]);
+ let dcat=cat||DATA.cats[0];let counts=[];if(dcat){let m={};rows.forEach(r=>{let k=String(r[dcat]??'(blank)');m[k]=(m[k]||0)+1});counts=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8)}
+ $('#distributionTitle').textContent=dcat?`Records by ${dcat}`:'Category distribution unavailable';
+ chart('distributionChart','doughnut',counts.map(x=>x[0]),[{data:counts.map(x=>x[1]),backgroundColor:['#202328','#555b64','#858b94','#aeb3bb','#d0d3d8','#70757d','#393e45','#c1c5cb'],borderWidth:1,borderColor:'#fff'}]);
+ let miss=0,total=rows.length*DATA.allowed.length;DATA.allowed.forEach(c=>rows.forEach(r=>{if(r[c]===''||r[c]==null)miss++}));
+ chart('qualityChart','doughnut',['Present','Missing'],[{data:[Math.max(0,total-miss),miss],backgroundColor:['#555b64','#d7dade'],borderWidth:0}]);
+ $('#numericProfile').innerHTML=metric&&values.length?`<p><b>${safeLabel(metric)}</b></p><p>Total: ${fmt(values.reduce((a,b)=>a+b,0))}</p><p>Average: ${fmt(values.reduce((a,b)=>a+b,0)/values.length)}</p><p>Minimum: ${fmt(Math.min(...values))}</p><p>Maximum: ${fmt(Math.max(...values))}</p><p>Valid values: ${values.length}</p>`:'No numeric columns available after privacy checks.';
+ $('#overview').innerHTML=`<p>Source: <b>${safeLabel(DATA.source)}</b></p><p>Rows in current view: <b>${fmt(rows.length)}</b></p><p>Permitted columns: <b>${DATA.allowed.length}</b></p><p>Blocked columns: <b>${DATA.blocked.length}</b></p><p>Date fields: <b>${DATA.dates.length}</b></p>`;
+ let headers=cat?[cat,'Record count',metric?`Total ${metric}`:'']:['Metric','Value'];$('#tableHead').innerHTML='<tr>'+headers.filter(Boolean).map(x=>'<th>'+safeLabel(x)+'</th>').join('')+'</tr>';
+ let tableRows=cat?countsForTable(rows,cat,metric):metric?[['Total',fmt(values.reduce((a,b)=>a+b,0))],['Average',values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length):'—']]:[];
+ $('#tableBody').innerHTML=tableRows.slice(0,20).map(r=>'<tr>'+r.map(v=>'<td>'+safeLabel(v)+'</td>').join('')+'</tr>').join('')||'<tr><td>No aggregate results available.</td></tr>';
+}
+function countsForTable(rows,cat,metric){let m={};rows.forEach(r=>{let k=String(r[cat]??'(blank)');if(!m[k])m[k]={n:0,sum:0};m[k].n++;let v=metric?number(r[metric]):NaN;if(!Number.isNaN(v))m[k].sum+=v});return Object.entries(m).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[k,v.n,metric?fmt(v.sum):''])}
+function updateSecurity(){
+ $('#allowedList').innerHTML=DATA.allowed.map(x=>`<span class="tag">${safeLabel(x)}</span>`).join('')||'No fields allowed.';
+ $('#blockedList').innerHTML=DATA.blocked.map(x=>`<span class="tag blocked">${safeLabel(x.name)} — ${safeLabel(x.reason)}</span>`).join('')||'No fields were flagged by the automatic scan.';
+ 
+ $('#securityDetails').textContent=`Source: ${DATA.source}. Processed locally in the current browser tab. ${DATA.blocked.length} column(s) excluded. The privacy scan is heuristic and cannot guarantee detection of every possible personal identifier.`
+}
+
+function resetFilters(){if(!DATA)return;$('#categoryField').value='';fillCategoryValues();$('#metricField').value=DATA.nums[0]||'';$('#dateField').value='';$('#dateFrom').value='';$('#dateTo').value='';$('#dateFrom').disabled=true;$('#dateTo').disabled=true;$('#chartView').value='bar';renderDashboard()}
+function exportSummary(){if(!DATA)return;let rows=filteredRows(),metric=$('#metricField').value,cat=$('#categoryField').value||DATA.cats[0];let out=[['DLPS SYSTEM — AGGREGATED SUMMARY'],['Source',DATA.source],['Rows in view',rows.length],['Permitted fields',DATA.allowed.join(', ')],['Blocked fields',DATA.blocked.map(x=>x.name).join(', ')],[]];if(metric){let v=rows.map(r=>number(r[metric])).filter(x=>!Number.isNaN(x));out.push(['Metric',metric],['Total',v.reduce((a,b)=>a+b,0)],['Average',v.length?v.reduce((a,b)=>a+b,0)/v.length:0],[])}if(cat){out.push(['Category','Record count',metric?`Total ${metric}`:'']);countsForTable(rows,cat,metric).forEach(r=>out.push(r))}let csv=out.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='DLPS_aggregated_summary.csv';a.click();URL.revokeObjectURL(a.href)}
+$('#resetBtn').onclick=resetFilters;$('#exportBtn').onclick=exportSummary;
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#'+b.dataset.page).classList.add('active');$('#pageTitle').textContent=b.dataset.page==='dashboard'?'Dashboard':b.dataset.page==='bot'?'Private Data Bot':'Security Centre'});
+async function readFile(file){
+ try{
+  let ext=file.name.split('.').pop().toLowerCase(),rows=[];
+  if(['csv','xlsx','xls'].includes(ext)){let wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let sheet=wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(sheet,{defval:'',raw:false});}
+  else if(ext==='pdf'){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';let pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let lines=[];for(let p=1;p<=pdf.numPages;p++){let content=await(await pdf.getPage(p)).getTextContent();let byY={};content.items.forEach(i=>{let y=Math.round(i.transform[5]/3);(byY[y]??=[]).push(i)});Object.keys(byY).sort((a,b)=>b-a).forEach(y=>lines.push(byY[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.trim()).filter(Boolean)))}let candidates=lines.filter(x=>x.length>1);if(candidates.length<3)throw Error('No clear table was detected in this PDF. Try CSV or Excel.');let freq={};candidates.forEach(x=>freq[x.length]=(freq[x.length]||0)+1);let width=+Object.entries(freq).sort((a,b)=>b[1]-a[1])[0][0];let table=candidates.filter(x=>x.length===width);let headers=table[0];rows=table.slice(1).map(line=>Object.fromEntries(headers.map((h,i)=>[h||`Column ${i+1}`,line[i]??''])));}
+  else throw Error('Please upload an Excel, CSV or text-based PDF file.');
+  if(!rows.length)throw Error('No tabular rows found in the uploaded file.');
+  scan(rows,file.name);
+ }catch(e){alert('Could not process file: '+e.message)}
+}
+const area=$('#uploadArea'),input=$('#fileInput');area.onclick=()=>input.click();area.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}};input.onchange=()=>input.files[0]&&readFile(input.files[0]);['dragover','dragenter'].forEach(ev=>area.addEventListener(ev,e=>{e.preventDefault();area.style.borderColor='#202328'}));['dragleave','drop'].forEach(ev=>area.addEventListener(ev,e=>{e.preventDefault();area.style.borderColor='#9ca2ab'}));area.addEventListener('drop',e=>{if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0])});
+</script>
+</body>
+</html>
